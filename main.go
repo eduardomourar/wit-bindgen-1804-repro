@@ -2,18 +2,18 @@
 // https://github.com/bytecodealliance/wit-bindgen/issues/1804.
 //
 // The guest makes many sequential wasi:http/client.send calls (plus
-// interleaved wasi:clocks sleeps) within one component instance, using
+// interleaved wasi:clocks waits) within one component instance, using
 // go.bytecodealliance.org/wasi's wasihttp.DefaultClient - the officially
 // maintained net/http adapter componentize-go's own README points to for
 // building wasi:http components.
 //
-// Each outbound request with a body makes wasihttp.Transport.RoundTrip
-// spawn a goroutine to stream that body (and the trailers future)
-// concurrently with the same call's own client.Send into the component -
-// see go.bytecodealliance.org/wasi@v0.1.3's wasihttp/roundtripper_p3.go,
-// toWASIRequest. At volume this reliably produces "cannot enter component
-// instance" wasm traps, and eventually the
-// `task_state::get().is_null()` assertion panic from async_support.rs.
+// Pacing the loop with wasi:clocks/monotonic-clock#wait-for rather than
+// time.Sleep: the latter is a blocking WASIp1 API that hasn't been
+// upstreamed into the Go runtime for WASIp3 yet (see
+// https://github.com/bytecodealliance/componentize-go/issues/91) and on
+// its own produces an unrelated "export failed to produce a result"
+// trap, which would otherwise mask whatever this repro is actually
+// trying to isolate.
 package main
 
 import (
@@ -21,8 +21,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"time"
 
+	"github.com/eduardomourar/wit-bindgen-1804-repro/internal/wasi/wasi_clocks_monotonic_clock"
 	"go.bytecodealliance.org/wasi/wasihttp"
 )
 
@@ -56,7 +56,7 @@ func runMain() int {
 		}
 
 		if i%clockWaitEach == 0 {
-			time.Sleep(10 * time.Millisecond)
+			wasi_clocks_monotonic_clock.WaitFor(10_000_000) // 10ms, in nanoseconds
 		}
 	}
 
