@@ -1,4 +1,4 @@
-module github.com/eduardomourar/wit-bindgen-1804-repro
+module wit_component
 
 go 1.27.1
 

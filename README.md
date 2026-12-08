@@ -83,6 +83,7 @@ cd ..
 
 # 2. Build the component (needs the env vars above)
 componentize-go install-go   # one-time, if not already cached
+componentize-go -d wit --world wasi:cli/command@0.3.0 bindings --format
 componentize-go -d wit --world repro build
 
 # 3. Run it
